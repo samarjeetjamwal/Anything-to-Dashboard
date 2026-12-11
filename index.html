@@ -131,7 +131,7 @@ tbody tr:hover{background:rgba(37,99,235,.10)}
 <div id="busy" class="hide" role="alert"><div class="sp"></div><span id="bmsg">Working...</span></div><div id="toast" class="toast hide" role="status"></div>
 <script>
 /* The Gemini key lives on the server (Cloudflare Function /api/gemini). Nothing secret is in this file. */
-const MODEL="gemini-2.5-flash";
+const MODEL="gemini-3.5-flash";
 let KEY="";/* becomes "server" when the function reports that a key is configured */
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const $=s=>document.querySelector(s);
