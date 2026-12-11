@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anything to Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
+<style>
+:root{--bg:#f3f6fc;--card:#ffffff;--ink:#0f1b33;--mute:#5b6785;--line:#e1e7f2;--acc:#2563eb;--acc2:#f59e0b;--th:#eef3fc}
+@media(prefers-color-scheme:dark){:root{--bg:#0a1122;--card:#121b31;--ink:#e8eefb;--mute:#93a3c7;--line:#223052;--acc:#60a5fa;--acc2:#fbbf24;--th:#1a2644}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{padding:22px 28px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+h1{margin:0;font:700 26px Georgia,serif;letter-spacing:-.3px}
+header p{margin:2px 0 0;color:var(--mute)}
+main{max-width:1280px;margin:0 auto;padding:24px 28px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.drop{border:2px dashed var(--acc);text-align:center;padding:38px 20px;cursor:pointer}
+.drop.over{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.drop b{font:600 20px Georgia,serif}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 11px}
+button{cursor:pointer;background:var(--acc);color:#fff;border:0;font-weight:600}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+#url{flex:1;min-width:220px}
+#key{width:260px}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin:20px 0}
+.kpi{border-left:4px solid var(--acc)}
+.kpi .v{font:700 28px Georgia,serif}
+.kpi .l{color:var(--mute);font-size:13px}
+.kpi .n{font-size:12px;color:var(--acc2)}
+.charts{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+@media(max-width:480px){.charts{grid-template-columns:1fr}main{padding:16px}}
+.chart h3{margin:0 0 10px;font-size:15px}
+.chart canvas{max-height:300px}
+.insights li{margin:6px 0}
+.tw{overflow:auto;max-height:420px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);cursor:pointer}
+#status{margin-top:12px;color:var(--mute)}
+.err{color:#dc2626}
+.hide{display:none}
+h2{font:700 19px Georgia,serif;margin:28px 0 10px}
+@media print{.noprint,#up{display:none!important}.card{break-inside:avoid}}
+button:not(.alt){color:var(--bg)}
+.pill{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.badge{font:600 12px "Segoe UI",sans-serif;background:var(--acc);color:var(--bg);padding:2px 9px;border-radius:99px;vertical-align:middle}
+.chart{position:relative}.chart h3{padding-right:130px}.ctl{position:absolute;top:12px;right:12px;display:flex;gap:6px}
+.sm{padding:3px 8px;font-size:12px}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;gap:14px;z-index:50;color:#fff;font-weight:600}
+#busy.hide,.toast.hide{display:none}
+.sp{width:26px;height:26px;border:3px solid #fff5;border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.sp{animation-duration:3s}}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:60;max-width:90vw}
+.toast.bad{background:#dc2626;color:#fff}
+/* ===== professional theme ===== */
+body{font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg)}
+h1,h2,.kpi .v,.drop b{font-family:inherit;letter-spacing:-.02em}
+h1{font-size:28px;font-weight:800;color:#fff}
+h2{font-size:20px;font-weight:700}
+header{background:linear-gradient(120deg,#081a45 0%,#1d4ed8 62%,#0ea5e9 100%);color:#fff;border:0;box-shadow:0 4px 20px rgba(8,26,69,.25)}
+header p{color:rgba(255,255,255,.82)}
+header select{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)}
+header option{color:#0f1b33;background:#fff}
+.pill{color:#fff;border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.12)}
+.card{border-radius:12px;box-shadow:0 1px 2px rgba(15,27,51,.06),0 8px 24px rgba(15,27,51,.06)}
+.drop{background:linear-gradient(180deg,rgba(37,99,235,.07),rgba(37,99,235,0));border-color:var(--acc);border-radius:12px}
+.drop b{font-size:22px;font-weight:700;color:var(--acc)}
+.kpi{border-left:1px solid var(--line);border-top:4px solid var(--acc)}
+.kpi:nth-child(4n+2){border-top-color:#f59e0b}.kpi:nth-child(4n+3){border-top-color:#10b981}.kpi:nth-child(4n+4){border-top-color:#7c3aed}
+.kpi .v{font-size:27px;font-weight:800}
+.kpi .n{color:var(--mute)}
+button:not(.alt){background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.35)}
+button:not(.alt):hover{filter:brightness(1.08)}
+button.alt{background:var(--card)}
+button.alt:hover{border-color:var(--acc);color:var(--acc)}
+th{background:var(--th);color:var(--ink)}
+tbody tr:nth-child(even){background:rgba(37,99,235,.04)}
+tbody tr:hover{background:rgba(37,99,235,.10)}
+.badge{background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff}
+.insights li::marker{color:var(--acc)}
+.chart h3{font-weight:700}
+</style>
+</head>
+<body>
+<header class="noprint">
+  <div><h1>Anything to Dashboard</h1><p>Excel, CSV, Word, PDF, images, text or web pages. Turned into charts, insights and a Financial MIS.</p></div>
+  <div class="row" style="margin:0;align-items:center">
+    <select id="mode" aria-label="Analysis mode"><option value="auto">Mode: Auto detect</option><option value="gen">Mode: General</option><option value="fin">Mode: Financial MIS</option></select>
+    <select id="cur" aria-label="Currency"><option>₹</option><option>$</option><option>€</option><option>£</option></select>
+    <span id="pill" class="pill"></span>
+  </div>
+</header>
+<main>
+  <section class="card" id="up">
+    <div class="drop" id="drop" tabindex="0"><b>Drop files here or click to browse</b><p style="color:var(--mute);margin:6px 0 0">.xlsx .xls .csv .tsv .json .txt .md .html .docx .pdf .png .jpg .webp</p></div>
+    <input id="file" type="file" multiple class="hide" accept=".xlsx,.xls,.csv,.tsv,.json,.txt,.md,.html,.htm,.docx,.pdf,.png,.jpg,.jpeg,.webp,.gif">
+    <div class="row">
+      <input id="url" placeholder="Or paste a web page address (https://...)">
+      <button id="goUrl">Analyze page</button>
+      <button class="alt" id="goText">Analyze pasted text</button><button class="alt hide hasd" id="ret">Return to dashboard</button><button class="alt hide hasd" id="clr2">Remove current data</button>
+    </div>
+    <textarea id="paste" class="hide" rows="5" style="width:100%;margin-top:10px" placeholder="Paste any text, table, or page source here"></textarea>
+    <div id="status" aria-live="polite"></div>
+  </section>
+
+  <div id="out" class="hide">
+    <div id="tools" class="noprint"><div class="row" style="margin:0 0 14px"><button class="alt" id="back">&larr; Back</button><button class="alt" id="clear">Remove data</button><button class="alt" id="reAI">Re-analyze with AI</button><select id="sheet" class="hide" aria-label="Sheet"></select><span style="flex:1"></span><button class="alt" onclick="window.print()">Print / PDF</button><button class="alt" id="dlJson">JSON</button><button class="alt" id="dlCsv">Table CSV</button><button class="alt" id="dlPng">All chart images</button></div></div>
+    <h2 id="title" style="margin:0"></h2>
+    <p id="summary" style="color:var(--mute);max-width:900px"></p>
+    <div class="grid kpis" id="kpis"></div>
+    <div class="grid charts" id="charts"></div>
+    <h2>Insights</h2>
+    <div class="card"><ul class="insights" id="insights"></ul></div>
+    <div id="recw" class="hide"><h2>Recommendations</h2><div class="card"><ul class="insights" id="recs"></ul></div></div>
+    <h2>Data</h2>
+    <div class="card"><div class="row" style="margin:0"><input id="q" placeholder="Filter rows"><select id="tsel" class="hide" aria-label="Table view"><option value="t">MIS summary</option><option value="raw">Raw data</option></select></div><div class="tw"><table id="tbl"></table></div></div>
+    <div id="askc" class="hide noprint"><h2>Ask about this data</h2><div class="card"><div class="row" style="margin:0"><input id="aq" style="flex:1;min-width:220px" placeholder="e.g. Why did margin drop in the last quarter?"><button id="aqb">Ask</button></div><p id="aa" style="white-space:pre-wrap"></p></div></div>
+  </div>
+</main>
+
+<div id="busy" class="hide" role="alert"><div class="sp"></div><span id="bmsg">Working...</span></div><div id="toast" class="toast hide" role="status"></div>
+<script>
+/* The Gemini key lives on the server (Cloudflare Function /api/gemini). Nothing secret is in this file. */
+const MODEL="gemini-2.5-flash";
+let KEY="";/* becomes "server" when the function reports that a key is configured */
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $=s=>document.querySelector(s);
+const PAL=['#2563eb','#f59e0b','#10b981','#7c3aed','#ef4444','#06b6d4','#64748b','#ec4899','#84cc16','#f97316'];
+let charts=[],current=null,tableData={columns:[],rows:[]};
+const setStatus=(m,e)=>{$('#status').innerHTML=e?'<span class="err">'+esc(m)+'</span>':esc(m);if(m&&!$('#out').classList.contains('hide'))toast(m,e)};
+const b64=f=>new Promise((r,j)=>{const x=new FileReader();x.onload=()=>r(x.result.split(',')[1]);x.onerror=j;x.readAsDataURL(f)});
+const txt=f=>f.text();
+
+/* ---------- input handling ---------- */
+const drop=$('#drop'),fi=$('#file');
+drop.onclick=()=>fi.click();
+drop.onkeydown=e=>{if(e.key==='Enter')fi.click()};
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files]));
+fi.onchange=()=>{const a=[...fi.files];fi.value='';handleFiles(a)};
+$('#goText').onclick=()=>{const t=$('#paste');if(t.classList.contains('hide')){t.classList.remove('hide');t.focus();return}if(t.value.trim())run(pasteData(t.value))};
+$('#goUrl').onclick=async()=>{
+  let u=$('#url').value.trim();if(u&&!/^[a-z]+:\/\//i.test(u))u='https://'+u;
+  try{new URL(u)}catch(e){return setStatus('Enter a valid web address, for example https://example.com',1)}
+  $('#url').value=u;setStatus('Reading the page...');busy(true,'Reading the page...');
+  const ft=x=>fetch(x,{signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
+  for(const t of [u,'https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u)]){
+    try{const r=await ft(t);if(r.ok){const h=await r.text();if(h.length>300)return run({name:u,html:h})}}catch(e){}}
+  try{const r=await ft('https://r.jina.ai/'+u);if(r.ok){const t=await r.text();if(t.length>300)return run({name:u,text:t})}}catch(e){}
+  return run({name:u,url:u});
+};
+$('#url').onkeydown=e=>{if(e.key==='Enter')$('#goUrl').click()};
+
+async function handleFiles(files){
+  if(!files.length)return;
+  const f=files[0];if(files.length>1)toast('Several files dropped. Using the first one: '+f.name);const ext=f.name.split('.').pop().toLowerCase();
+  try{
+    setStatus('Reading '+f.name+'...');busy(true,'Reading '+f.name+'...');await aiReady;
+    const d={name:f.name};
+    if(['xlsx','xls','xlsm','ods'].includes(ext)){
+      const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+      d.sheets=wb.SheetNames.map(n=>({name:n,rows:sheetRows(wb.Sheets[n])}));
+    }else if(['csv','tsv'].includes(ext)){
+      d.rows=Papa.parse(await txt(f),{header:true,dynamicTyping:true,skipEmptyLines:true}).data;
+    }else if(ext==='json'){
+      let j=JSON.parse(await txt(f));if(!Array.isArray(j)){const k=Object.keys(j).find(k=>Array.isArray(j[k]));j=k?j[k]:[j]}
+      d.rows=j.map(r=>typeof r==='object'&&r?flat(r):{value:r});
+    }else if(ext==='docx'){
+      const ab=await f.arrayBuffer();
+      d.text=(await mammoth.extractRawText({arrayBuffer:ab})).value;
+      const h=(await mammoth.convertToHtml({arrayBuffer:ab})).value;d.html=h;
+    }else if(ext==='pdf'){
+      const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let t='';
+      for(let i=1;i<=Math.min(pdf.numPages,60);i++){const p=await pdf.getPage(i);t+=(await p.getTextContent()).items.map(x=>x.str).join(' ')+'\n'}
+      d.text=t;d.pages=pdf.numPages;d.file=f;
+    }else if(['png','jpg','jpeg','webp','gif'].includes(ext)){
+      d.file=f;d.image=true;
+      if(!KEY){setStatus('Running OCR on the image (first run downloads the language model)...');
+        d.text=(await Tesseract.recognize(f,'eng')).data.text}
+    }else if(['html','htm'].includes(ext)){d.html=await txt(f)}
+    else d.text=await txt(f);
+    run(d);
+  }catch(e){console.error(e);busy(false);setStatus('Could not read this file: '+e.message,1)}
+}
+function flat(o,p='',r={}){for(const k in o){const v=o[k],n=p?p+'.'+k:k;if(v&&typeof v==='object'&&!Array.isArray(v)&&!(v instanceof Date))flat(v,n,r);else r[n]=Array.isArray(v)?v.join(', '):v}return r}
+
+/* ---------- pipeline ---------- */
+async function run0(d,opt={}){
+  if(d.html&&!d.rows&&!d.sheets){
+    const doc=new DOMParser().parseFromString(d.html,'text/html');
+    const tabs=[...doc.querySelectorAll('table')];
+    if(tabs.length){
+      d.sheets=tabs.map((t,i)=>{const rs=[...t.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()));
+        const hd=rs[0]||[];return{name:'Table '+(i+1),rows:rs.slice(1).map(r=>Object.fromEntries(hd.map((h,j)=>[h||'col'+j,num(r[j])])))}}).filter(s=>s.rows.length>1);
+    }
+    doc.querySelectorAll('script,style,nav,footer').forEach(e=>e.remove());
+    d.text=d.text||doc.body.innerText||doc.body.textContent;
+  }
+  if(d.sheets){d.sheets=d.sheets.filter(s=>s.rows.length);if(d.sheets.length){const big=d.sheets.find(s=>s.name===d.sheetPick)||d.sheets.reduce((a,b)=>b.rows.length>a.rows.length?b:a);d.rows=big.rows;d.sheetNote=d.sheets.length+' sheet(s); showing "'+big.name+'"'}}
+  const md=$('#mode').value,fin=md==='fin'||(md==='auto'&&!!(d.rows&&d.rows.length)&&looksFin(d.rows));
+  let spec=null;
+  if(opt.reuse&&d._ai)spec=d._ai;
+  else if(KEY){try{busy(true,fin?'Gemini is building your financial MIS...':'Gemini is analyzing your data...');spec=await gemini(d,KEY,fin);d._ai=spec}catch(e){console.warn(e);setStatus('AI step failed: '+e.message+'. Showing built-in analysis instead.',1)}}
+  let local;try{local=d.url&&!d.text&&!(d.rows&&d.rows.length)?analyzeSite(d):fin?analyzeFin(d):(d.rows&&d.rows.length?analyzeTable(d):analyzeText(d))}catch(e){console.warn(e);local=d.url&&!d.text?analyzeSite(d):d.rows&&d.rows.length?analyzeTable(d):analyzeText(d)}
+  render(spec?mergeSpec(spec,local):local);
+  if(!$('#status .err'))setStatus('Done. '+(spec?'AI analysis plus built-in analysis.':'Built-in analysis.'));
+}
+const num=v=>{if(v==null||v==='')return null;const s=String(v).replace(/[,$€£₹%\s]/g,'');return s!==''&&!isNaN(s)?+s:v};
+
+/* ---------- Gemini ---------- */
+async function gemini(d,key,fin){
+  const prompt=`You are a senior data analyst. Convert the supplied content into a dashboard specification. Return ONLY JSON:
+{"title":str,"summary":str(2-3 sentences),"kpis":[{"label":str,"value":str,"note":str}](4-8),
+"charts":[{"type":"bar|line|pie|doughnut|radar|scatter|polarArea","title":str,"labels":[str],"datasets":[{"label":str,"data":[number]}]}](4-8, for scatter use data:[{"x":n,"y":n}]),
+"insights":[str](5-10, specific, quantified, include risks and recommendations),
+"table":{"columns":[str],"rows":[[any]]}(max 100 rows, only if tabular)}
+Use real numbers found in the content; never invent data. If the content is an image, chart or scanned document, read it carefully and extract all values.`;
+  if(d.file&&!(d.rows&&d.rows.length)&&d.file.size>18e6)throw new Error('file is too large for AI (limit about 18 MB)');const parts=[{text:prompt+(fin?FIN_PROMPT():'')}];
+  if(d.rows&&d.rows.length){parts.push({text:'DATA (JSON rows, first 400 of '+d.rows.length+'):\n'+JSON.stringify(d.rows.slice(0,400)).slice(0,60000)})}
+  else if(d.file){parts.push({inline_data:{mime_type:d.file.type||'application/pdf',data:await b64(d.file)}})}
+  else parts.push({text:'CONTENT:\n'+(d.text||'').slice(0,60000)});
+  if(d.url){const p2=[{text:prompt+SITE_PROMPT(d.url)+(fin?FIN_PROMPT():'')}];const t=await gcall(p2,false,[{url_context:{}}]).catch(()=>gcall(p2,false,[{google_search:{}}]));return parseJ(t)}
+  const t=await gcall(parts,true);return parseJ(t);
+}
+function mergeSpec(ai,loc){
+  const o={...loc,...ai};
+  o.kpis=(Array.isArray(ai.kpis)?ai.kpis:[]).concat(loc.kpis.slice(0,loc.fin?8:3));
+  o.charts=(Array.isArray(ai.charts)?ai.charts:[]).concat((loc.charts||[]).slice(0,loc.fin?6:4));
+  o.insights=(Array.isArray(ai.insights)?ai.insights:[]).concat(loc.insights||[]);o.fin=loc.fin;o.raw=loc.raw;o.recs=(Array.isArray(ai.recommendations)?ai.recommendations:[]).concat(loc.recs||[]);
+  const t=ai.table;o.table=!loc.fin&&t&&Array.isArray(t.columns)&&Array.isArray(t.rows)&&t.rows.length?t:loc.table;
+  return o;
+}
+
+/* ---------- local analysis: tables ---------- */
+function analyzeTable(d){
+  const rows=d.rows.slice(0,50000),cols=Object.keys(rows[0]);
+  const prof=cols.map(c=>{
+    const v=rows.map(r=>r[c]).filter(x=>x!=null&&x!=='');
+    const nums=v.filter(x=>typeof x==='number'&&isFinite(x));
+    const dates=v.filter(x=>x instanceof Date||(typeof x==='string'&&/^\d{4}-\d{2}-\d{2}|^\d{1,2}\/\d{1,2}\/\d{2,4}/.test(x)&&!isNaN(Date.parse(x))));
+    const type=nums.length>v.length*.8?'num':dates.length>v.length*.8?'date':'cat';
+    const p={name:c,type,missing:rows.length-v.length,unique:new Set(v.map(String)).size,v};
+    if(type==='num'){const s=nums.slice().sort((a,b)=>a-b),sum=nums.reduce((a,b)=>a+b,0),m=sum/nums.length;
+      Object.assign(p,{nums,sum,mean:m,min:s[0],max:s[s.length-1],med:s[s.length>>1],sd:Math.sqrt(nums.reduce((a,b)=>a+(b-m)**2,0)/nums.length)})}
+    return p});
+  const N=prof.filter(p=>p.type==='num'),C=prof.filter(p=>p.type==='cat'&&p.unique>1&&p.unique<=Math.max(30,rows.length*.5)),D=prof.filter(p=>p.type==='date');
+  const miss=prof.reduce((a,p)=>a+p.missing,0),fmt=x=>Math.abs(x)>=1e6?(x/1e6).toFixed(2)+'M':Math.abs(x)>=1e3?(x/1e3).toFixed(1)+'K':(+x.toFixed(2)).toString();
+  const kpis=[{label:'Records',value:rows.length.toLocaleString(),note:cols.length+' columns'},
+    {label:'Data completeness',value:(100-miss/(rows.length*cols.length)*100).toFixed(1)+'%',note:miss+' empty cells'}];
+  N.slice(0,4).forEach(p=>kpis.push({label:p.name+' total',value:fmt(p.sum),note:'avg '+fmt(p.mean)+', max '+fmt(p.max)}));
+  const ch=[],ins=[];
+  const grp=(cat,num,agg)=>{const m={};rows.forEach(r=>{const k=String(r[cat.name]??'n/a');(m[k]=m[k]||[]).push(r[num.name])});
+    return Object.entries(m).map(([k,a])=>{const n=a.filter(x=>typeof x==='number');return[k,agg==='count'?a.length:n.reduce((x,y)=>x+y,0)]}).sort((a,b)=>b[1]-a[1])};
+  C.slice(0,2).forEach(c=>{
+    const g=grp(c,c,'count').slice(0,12);
+    ch.push({type:'doughnut',title:'Share of records by '+c.name,labels:g.map(x=>x[0]),datasets:[{label:'Count',data:g.map(x=>x[1])}]});
+    ins.push('Most common '+c.name+': "'+g[0][0]+'" with '+g[0][1]+' records ('+(g[0][1]/rows.length*100).toFixed(1)+'%).');
+    N.slice(0,2).forEach(n=>{const s=grp(c,n,'sum').slice(0,12);
+      ch.push({type:'bar',title:n.name+' by '+c.name,labels:s.map(x=>x[0]),datasets:[{label:n.name,data:s.map(x=>+x[1].toFixed(2))}]});
+      const tot=s.reduce((a,x)=>a+x[1],0);if(tot)ins.push('"'+s[0][0]+'" leads '+n.name+' with '+fmt(s[0][1])+' ('+(s[0][1]/tot*100).toFixed(1)+'% of total).')})});
+  if(D[0]&&N.length){
+    const dp=D[0],pts=rows.map(r=>[new Date(r[dp.name]),r]).filter(x=>!isNaN(x[0])).sort((a,b)=>a[0]-b[0]);
+    const m={};pts.forEach(([t,r])=>{const k=t.toISOString().slice(0,7);m[k]=m[k]||N.slice(0,3).map(()=>0);N.slice(0,3).forEach((n,i)=>m[k][i]+=+r[n.name]||0)});
+    const ks=Object.keys(m);if(ks.length>1)ch.unshift({type:'line',title:'Monthly trend',labels:ks,datasets:N.slice(0,3).map((n,i)=>({label:n.name,data:ks.map(k=>+m[k][i].toFixed(2))}))});
+  }else if(N[0]){const step=Math.ceil(rows.length/60);const idx=rows.map((_,i)=>i).filter(i=>i%step===0);
+    ch.unshift({type:'line',title:N[0].name+' across records',labels:idx.map(i=>i+1),datasets:[{label:N[0].name,data:idx.map(i=>rows[i][N[0].name])}]})}
+  N.slice(0,3).forEach(p=>{
+    const bins=10,w=(p.max-p.min)/bins||1,h=Array(bins).fill(0);p.nums.forEach(x=>h[Math.min(bins-1,Math.floor((x-p.min)/w))]++);
+    ch.push({type:'bar',title:'Distribution of '+p.name,labels:h.map((_,i)=>fmt(p.min+i*w)),datasets:[{label:'Records',data:h}]});
+    ins.push(p.name+': mean '+fmt(p.mean)+', median '+fmt(p.med)+', range '+fmt(p.min)+' to '+fmt(p.max)+'.');
+    const out=p.nums.filter(x=>Math.abs(x-p.mean)>3*p.sd).length;if(p.sd&&out)ins.push(out+' outlier(s) in '+p.name+' lie more than 3 standard deviations from the mean.')});
+  if(N.length>1){const a=N[0],b=N[1];
+    ch.push({type:'scatter',title:a.name+' vs '+b.name,labels:[],datasets:[{label:a.name+' / '+b.name,data:rows.slice(0,500).map(r=>({x:r[a.name],y:r[b.name]})).filter(p=>typeof p.x==='number'&&typeof p.y==='number')}]});
+    const pr=[];for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const x=N[i],y=N[j],mx=x.mean,my=y.mean;let sxy=0,sx=0,sy=0;
+      rows.forEach(r=>{const u=r[x.name],v=r[y.name];if(typeof u=='number'&&typeof v=='number'){sxy+=(u-mx)*(v-my);sx+=(u-mx)**2;sy+=(v-my)**2}});
+      const c=sxy/Math.sqrt(sx*sy);if(isFinite(c))pr.push([x.name,y.name,c])}
+    pr.sort((a,b)=>Math.abs(b[2])-Math.abs(a[2]));
+    pr.slice(0,3).forEach(p=>ins.push('Correlation between '+p[0]+' and '+p[1]+' is '+p[2].toFixed(2)+(Math.abs(p[2])>.7?' (strong).':Math.abs(p[2])>.4?' (moderate).':' (weak).')))}
+  if(N.length>2)ch.push({type:'radar',title:'Average of numeric fields (normalized to max)',labels:N.slice(0,8).map(p=>p.name),datasets:[{label:'Mean / max',data:N.slice(0,8).map(p=>+(p.mean/(p.max||1)).toFixed(3))}]});
+  const worst=prof.filter(p=>p.missing).sort((a,b)=>b.missing-a.missing)[0];
+  if(worst)ins.push('Column "'+worst.name+'" has the most gaps: '+worst.missing+' empty values ('+(worst.missing/rows.length*100).toFixed(1)+'%).');
+  ins.push('Detected '+N.length+' numeric, '+C.length+' categorical and '+D.length+' date columns.');
+  return{title:d.name,summary:rows.length.toLocaleString()+' rows and '+cols.length+' columns analyzed. '+(d.sheetNote||''),kpis,charts:ch.slice(0,10),insights:ins,table:{columns:cols,rows:rows.slice(0,500).map(r=>cols.map(c=>r[c] instanceof Date?r[c].toISOString().slice(0,10):r[c]))}};
+}
+
+/* ---------- local analysis: text ---------- */
+function analyzeText(d){
+  const t=(d.text||'').replace(/\s+/g,' ').trim();
+  if(!t)return{title:d.name,summary:'No readable text was found. Scanned files and images need the AI step, which is not available on this site right now.',kpis:[],charts:[],insights:['Nothing to analyze locally.'],table:{columns:[],rows:[]}};
+  const words=t.toLowerCase().match(/[a-z\u00c0-\u024f\u0900-\u097f\u0a00-\u0a7f']{2,}/g)||[];
+  const stop=new Set('the of and to in a is that for it on as with was be by this are from or at an have has had not but they you we his her their which will would can all been were more one there so if no into than its also our'.split(' '));
+  const f={};words.forEach(w=>{if(!stop.has(w))f[w]=(f[w]||0)+1});
+  const top=Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const sents=t.split(/(?<=[.!?])\s+/).filter(Boolean),lens=sents.map(s=>s.split(' ').length);
+  const nums=(t.match(/-?\d[\d,]*\.?\d*/g)||[]).map(x=>+x.replace(/,/g,'')).filter(isFinite);
+  const bins=[0,10,20,30,40,60,1e9],bh=bins.slice(1).map((hi,i)=>lens.filter(l=>l>bins[i]&&l<=hi).length);
+  const pos=/\b(growth|increase|profit|success|improve|gain|strong|good|best|win)\b/gi,neg=/\b(loss|decline|decrease|risk|fail|weak|bad|worst|problem|issue)\b/gi;
+  const p=(t.match(pos)||[]).length,n=(t.match(neg)||[]).length;
+  const years={};(t.match(/\b(19|20)\d{2}\b/g)||[]).forEach(y=>years[y]=(years[y]||0)+1);const yk=Object.keys(years).sort();
+  const ch=[{type:'bar',title:'Top keywords',labels:top.map(x=>x[0]),datasets:[{label:'Mentions',data:top.map(x=>x[1])}]},
+    {type:'doughnut',title:'Keyword share (top 8)',labels:top.slice(0,8).map(x=>x[0]),datasets:[{label:'Mentions',data:top.slice(0,8).map(x=>x[1])}]},
+    {type:'bar',title:'Sentence length distribution (words)',labels:['1-10','11-20','21-30','31-40','41-60','60+'],datasets:[{label:'Sentences',data:bh}]},
+    {type:'pie',title:'Tone signals',labels:['Positive terms','Negative terms'],datasets:[{label:'Count',data:[p,n]}]}];
+  if(yk.length>1)ch.push({type:'line',title:'Years mentioned',labels:yk,datasets:[{label:'Mentions',data:yk.map(k=>years[k])}]});
+  return{title:d.name,summary:'Text document analyzed locally: '+words.length.toLocaleString()+' words, '+sents.length+' sentences.',
+    kpis:[{label:'Words',value:words.length.toLocaleString(),note:''},{label:'Sentences',value:sents.length,note:'avg '+(lens.reduce((a,b)=>a+b,0)/sents.length).toFixed(1)+' words'},
+      {label:'Unique words',value:Object.keys(f).length.toLocaleString(),note:'excluding common words'},{label:'Numbers found',value:nums.length,note:nums.length?'max '+Math.max(...nums):''},
+      {label:'Reading time',value:Math.max(1,Math.round(words.length/220))+' min',note:'at 220 wpm'}],
+    charts:ch,insights:['Most frequent topic words: '+top.slice(0,5).map(x=>x[0]+' ('+x[1]+')').join(', ')+'.',
+      'Tone leans '+(p>n?'positive':n>p?'negative':'neutral')+' ('+p+' positive vs '+n+' negative terms).',nums.length?'The text contains '+nums.length+' numeric values, which a Gemini key can turn into richer charts.':'No numeric values were found.'],
+    table:{columns:['Keyword','Mentions'],rows:Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,100)}};
+}
+
+/* ---------- rendering ---------- */
+function render(s){
+  current=s;charts.forEach(c=>c.destroy());charts=[];
+  $('#out').classList.remove('hide');
+  $('#title').textContent=s.title||'Dashboard';$('#summary').textContent=s.summary||'';
+  $('#kpis').innerHTML=(s.kpis||[]).map(k=>'<div class="card kpi"><div class="l">'+esc(k.label)+'</div><div class="v">'+esc(k.value)+'</div><div class="n">'+esc(k.note||'')+'</div></div>').join('');
+  $('#charts').innerHTML='';
+  const dark=matchMedia('(prefers-color-scheme:dark)').matches,tc=dark?'#b8c4dd':'#46526e',gc=dark?'#223052':'#e6ebf4';
+  (s.charts||[]).forEach((c,i)=>{try{
+    if(!c.datasets||!c.datasets.length)return;
+    const el=document.createElement('div');el.className='card chart';el.innerHTML='<h3>'+esc(c.title)+'</h3><canvas></canvas>';$('#charts').appendChild(el);
+    const circ=['pie','doughnut','polarArea'].includes(c.type);
+    const ds=c.datasets.map((d,j)=>({...d,backgroundColor:circ?PAL:(c.type==='line'||c.type==='radar')?PAL[j%10]+'33':PAL[j%10],borderColor:circ?(dark?'#121b31':'#fff'):PAL[j%10],borderWidth:circ?2:2,tension:.3,fill:c.type==='radar',pointRadius:c.type==='scatter'?3:2}));
+    charts.push(new Chart(el.querySelector('canvas'),{type:c.type||'bar',data:{labels:c.labels||[],datasets:ds},
+      options:{responsive:true,plugins:{legend:{labels:{color:tc},display:circ||ds.length>1||c.type==='scatter'}},
+        scales:circ||c.type==='radar'?(c.type==='radar'?{r:{ticks:{color:tc,backdropColor:'transparent'},grid:{color:gc},pointLabels:{color:tc}}}:{}):{x:{ticks:{color:tc,maxRotation:50},grid:{color:gc}},y:{ticks:{color:tc},grid:{color:gc}}}}}));
+  }catch(e){console.warn('chart skipped',e);if($('#charts').children.length>charts.length)$('#charts').lastElementChild.remove()}});
+  $('#insights').innerHTML=(s.insights||[]).map(x=>'<li>'+esc(x)+'</li>').join('');
+  tableData=s.table||{columns:[],rows:[]};drawTable('');
+  lastSpec=s;afterRender(s);showView('dash');
+}
+function drawTable(f){
+  const {columns,rows}=tableData;f=f.toLowerCase();
+  const rs=rows.filter(r=>!f||r.join(' ').toLowerCase().includes(f)).slice(0,300);
+  $('#tbl').innerHTML='<thead><tr>'+columns.map((c,i)=>'<th data-i="'+i+'">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v??'')+'</td>').join('')+'</tr>').join('')+'</tbody>';
+  $('#tbl').querySelectorAll('th').forEach(th=>th.onclick=()=>{const i=+th.dataset.i;tableData.rows.sort((a,b)=>(a[i]>b[i])-(a[i]<b[i])||0);drawTable($('#q').value)});
+}
+$('#q').oninput=e=>drawTable(e.target.value);
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function dl(name,href){const a=document.createElement('a');a.href=href;a.download=name;a.click()}
+$('#dlJson').onclick=()=>current&&dl('dashboard.json',URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'})));
+$('#dlPng').onclick=()=>charts.forEach((c,i)=>dl('chart-'+(i+1)+'.png',c.toBase64Image()));
+/* ================= Financial MIS engine ================= */
+let CUR='₹';
+const MON='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+const r2=x=>Math.round(x*100)/100;
+const fm=x=>{const a=Math.abs(x),s=x<0?'-':'';if(CUR==='₹'){if(a>=1e7)return s+'₹'+(a/1e7).toFixed(2)+' Cr';if(a>=1e5)return s+'₹'+(a/1e5).toFixed(2)+' L';return s+'₹'+Math.round(a).toLocaleString('en-IN')}return s+CUR+(a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(1)+'K':a.toFixed(0))};
+function parseDate(v,serial){
+  if(v instanceof Date){if(isNaN(v))return null;const d=new Date(v);d.setHours(d.getHours()+12,0,0,0);return d}
+  if(typeof v==='number'){if(!(serial&&v>20000&&v<80000))return null;const u=new Date(Math.round((v-25569)*864e5));return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate())}
+  if(typeof v!=='string')return null;const s=v.trim();let m;
+  if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)){return +m[2]<=12?new Date(+m[1],m[2]-1,+m[3]):null}
+  if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/)){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;if(b>12)[a,b]=[b,a];return b>=1&&b<=12?new Date(y,b-1,a):null}
+  if(m=s.match(/^(\d{1,2})?[-\s]?([A-Za-z]{3})[a-z]*[-\s,']*(\d{2,4})$/)){const i=MON.indexOf(m[2].toLowerCase());if(i>=0){let y=+m[3];if(y<100)y+=2000;return new Date(y,i,+(m[1]||1))}}
+  return null}
+const FW=/revenue|sales|income|expense|cost|profit|loss|amount|debit|credit|budget|actual|invoice|ledger|gst|tax|margin|salary|balance|turnover|payable|receivable|ebitda|cogs|particular/i;
+const looksFin=rows=>{const cols=Object.keys(rows[0]||{});let s=cols.filter(c=>FW.test(c)).length;const f=cols[0];if(f&&rows.filter(r=>FW.test(String(r[f]==null?'':r[f]))).length>=2)s++;return s>=2||cols.some(c=>/amount|revenue|sales|income|expense|profit|debit|credit|budget|invoice|ledger|gst|turnover|ebitda|cogs/i.test(c))};
+const RX={date:/date|period|month|day|time/i,rev:/revenue|sales|income|turnover|receipt|credit|inflow/i,exp:/expense|cost|cogs|spend|payment|debit|purchase|outflow/i,bud:/budget|plan|target|forecast/i,act:/actual/i,cat:/categor|head|account|ledger|particular|item|descr|narrat|group|class/i,cc:/depart|dept|cost.?cent|branch|region|segment|project|customer|client|vendor|supplier|party|product|store/i,typ:/type|dr.?cr|flow|nature/i};
+const KR=/revenue|sales|income|turnover|fees|receipt|inflow|credit|interest earned|commission earned|^cr$/i,KE=/cost|expense|salary|salaries|wages|payroll|rent|cogs|marketing|advertis|depreciation|interest|tax|utilit|admin|travel|purchase|freight|insurance|repair|professional|supplies|software|subscription|maintenance|legal|audit|bank charges|debit|payment|outflow|vendor|^dr$/i;
+const SUB=/^\s*(total|sub.?total|grand|ebitda|ebit\b|pbt|pat\b|gross (profit|margin)|net (profit|income|loss|margin)|operating (profit|income)|profit|loss|margin|closing|opening)/i;
+const kind=l=>{l=String(l==null?'':l).trim();const a=KR.test(l),b=KE.test(l);if(a&&!b)return'rev';if(b&&!a)return'exp';if(a&&b)return/^(sales|revenue|income|interest earned|other income)/i.test(l)?'rev':'exp';return null};
+function analyzeFin(d){
+  const rows=d.rows;if(!rows||!rows.length)return analyzeText(d);
+  const cols=Object.keys(rows[0]),smp=rows.slice(0,60);
+  let numC=cols.filter(c=>{const v=rows.map(r=>r[c]).filter(x=>x!=null&&x!=='');return v.length&&v.filter(x=>typeof x==='number').length>=v.length*.8});
+  const dateC=cols.find(c=>{const f=RX.date.test(c);return smp.filter(r=>parseDate(r[c],f)).length>=smp.length*.8});
+  numC=numC.filter(c=>c!==dateC);const txtC=cols.filter(c=>!numC.includes(c));
+  const recs=[],notes=[];let per=[],wide=false;
+  const isPer=c=>!!parseDate(c,false)||/^(fy|q[1-4]|h[12]|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|w\d)|(^|\D)(19|20)\d{2}/i.test(c);
+  const perC=numC.filter(c=>isPer(c)&&!/total|ytd|cumul|%|growth/i.test(c));
+  if(!dateC&&perC.length>=2&&txtC.length){
+    const lab=txtC[0],lines=rows.map(r=>({l:String(r[lab]==null?'':r[lab]).trim(),r})).filter(x=>x.l);
+    let rv=lines.filter(x=>!SUB.test(x.l)&&kind(x.l)==='rev'),ex=lines.filter(x=>!SUB.test(x.l)&&kind(x.l)==='exp');
+    if(!rv.length)rv=lines.filter(x=>/^total (revenue|sales|income)/i.test(x.l));
+    if(!ex.length)ex=lines.filter(x=>/^total .*(expense|cost)/i.test(x.l));
+    if(rv.length||ex.length){wide=true;per=perC;[[rv,'rev'],[ex,'exp']].forEach(([a,k])=>a.forEach(x=>per.forEach(p=>{const v=+x.r[p];if(isFinite(v)&&v)recs.push({p,k,a:Math.abs(v),cat:x.l})})));notes.push('Statement layout detected: line items by period.')}
+  }
+  let bm=null;
+  if(!wide){
+    const revC=numC.find(c=>RX.rev.test(c)&&!RX.exp.test(c)&&!RX.bud.test(c)),expC=numC.find(c=>RX.exp.test(c)&&!RX.rev.test(c)&&!RX.bud.test(c));
+    const typeC=txtC.find(c=>RX.typ.test(c)&&c!==dateC);
+    const catC=txtC.find(c=>RX.cat.test(c)&&c!==typeC&&c!==dateC)||txtC.find(c=>c!==dateC&&c!==typeC&&new Set(rows.map(r=>r[c])).size<rows.length*.6);
+    const ccC=txtC.find(c=>RX.cc.test(c)&&![catC,typeC,dateC].includes(c));
+    const budC=numC.find(c=>RX.bud.test(c)),actC=numC.find(c=>RX.act.test(c));
+    const amtC=(revC||expC)?null:(numC.find(c=>/amount|amt|value|total|net|balance/i.test(c)&&c!==budC&&c!==actC)||numC.find(c=>c!==budC&&c!==actC)||numC[0]);
+    if(revC||expC)notes.push('Revenue column: '+(revC||'none')+'. Expense column: '+(expC||'none')+'.');
+    else if(amtC)notes.push('Amount column "'+amtC+'" classified by '+(typeC?'"'+typeC+'"':catC?'"'+catC+'" keywords':'sign')+'. Credits are treated as revenue and debits as expenses.');
+    const hasNeg=amtC&&rows.some(r=>r[amtC]<0),defK=amtC&&RX.exp.test(amtC)?'exp':'rev';
+    rows.forEach(r=>{
+      const t=dateC?parseDate(r[dateC],RX.date.test(dateC)):null,p=t?t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0'):null;
+      const cat=catC&&r[catC]!=null?String(r[catC]):'Uncategorized',cc=ccC&&r[ccC]!=null?String(r[ccC]):null;
+      if(catC&&SUB.test(cat))return;
+      const push=(k,a)=>{if(a&&isFinite(a))recs.push({p,k,a:Math.abs(a),cat,cc})};
+      if(revC||expC){if(revC)push('rev',+r[revC]||0);if(expC)push('exp',+r[expC]||0)}
+      else if(amtC){const a=+r[amtC];if(!isFinite(a))return;let k=typeC?kind(r[typeC]):null;if(!k&&catC)k=kind(r[catC]);if(!k)k=hasNeg?(a<0?'exp':'rev'):defK;push(k,a)}
+    });
+    if(budC&&actC){bm={};rows.forEach(r=>{const c=catC&&r[catC]!=null?String(r[catC]):'All';if(SUB.test(c))return;const b=bm[c]=bm[c]||[0,0];b[0]+=+r[budC]||0;b[1]+=+r[actC]||0})}
+  }
+  if(!recs.length&&!bm)return analyzeTable(d);
+  const P=wide?per:[...new Set(recs.map(r=>r.p))].filter(Boolean).sort(),hasP=P.length>0,PL=hasP?P:['Total'];
+  const lbl=p=>{if(!hasP||wide)return String(p);const q=p.split('-');return MON[+q[1]-1][0].toUpperCase()+MON[+q[1]-1].slice(1)+' '+q[0].slice(2)},L=PL.map(lbl);
+  const sum=f=>recs.filter(f).reduce((a,r)=>a+r.a,0);
+  const rv=PL.map(p=>sum(r=>r.k==='rev'&&(!hasP||r.p===p))),ex=PL.map(p=>sum(r=>r.k==='exp'&&(!hasP||r.p===p))),nt=rv.map((v,i)=>v-ex[i]);
+  const TR=sum(r=>r.k==='rev'),TE=sum(r=>r.k==='exp'),NP=TR-TE,mg=TR?NP/TR*100:0;
+  const by=(k,key)=>{const m={};recs.filter(r=>r.k===k&&r[key]!=null).forEach(r=>m[r[key]]=(m[r[key]]||0)+r.a);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const top=(a,n)=>{const h=a.slice(0,n),o=a.slice(n).reduce((s,x)=>s+x[1],0);return o>0?h.concat([['Others',o]]):h};
+  const eh=by('exp','cat'),rh=by('rev','cat'),ec=by('exp','cc'),rc=by('rev','cc');
+  let cum=0;const cu=nt.map(v=>r2(cum+=v)),mgp=PL.map((_,i)=>rv[i]?r2(nt[i]/rv[i]*100):0),gr=PL.map((_,i)=>i&&rv[i-1]>0?r2((rv[i]-rv[i-1])/rv[i-1]*100):0);
+  const kp=[{label:'Total revenue',value:fm(TR),note:recs.filter(r=>r.k==='rev').length+' entries'},
+    {label:'Total expenses',value:fm(TE),note:'Expense ratio '+(TR?(TE/TR*100).toFixed(1)+'%':'n/a')},
+    {label:'Net profit',value:fm(NP),note:NP>=0?'Surplus':'Deficit'},
+    {label:'Net margin',value:mg.toFixed(1)+'%',note:mg>=20?'Healthy':mg>=10?'Moderate':mg>=0?'Thin':'Loss-making'}];
+  const ins=[],rec=[],li=PL.length-1;
+  if(PL.length>1){
+    kp.push({label:'Average revenue per period',value:fm(TR/PL.length),note:PL.length+' periods'});
+    if(rv[li-1]>0)kp.push({label:'Latest revenue growth',value:gr[li].toFixed(1)+'%',note:L[li-1]+' to '+L[li]});
+    const bi=nt.indexOf(Math.max(...nt)),wi=nt.indexOf(Math.min(...nt));
+    kp.push({label:'Best period',value:L[bi],note:'Net '+fm(nt[bi])});kp.push({label:'Weakest period',value:L[wi],note:'Net '+fm(nt[wi])});
+    ins.push('Best period is '+L[bi]+' (net '+fm(nt[bi])+'); weakest is '+L[wi]+' (net '+fm(nt[wi])+').');
+    const neg=L.filter((_,i)=>nt[i]<0);if(neg.length){ins.push(neg.length+' period(s) ran at a loss: '+neg.slice(0,4).join(', ')+(neg.length>4?'...':'')+'.');rec.push('Build a cash buffer and review cost commitments in loss-making periods ('+neg.slice(0,3).join(', ')+').')}
+    if(PL.length>=4){const k=Math.min(3,PL.length>>1),av=(a,s,e)=>a.slice(s,e).reduce((x,y)=>x+y,0)/(e-s),r1=av(rv,PL.length-k,PL.length),r0=av(rv,PL.length-2*k,PL.length-k),e1=av(ex,PL.length-k,PL.length),e0=av(ex,PL.length-2*k,PL.length-k);
+      if(r0>0&&e0>0){const rg=(r1/r0-1)*100,eg=(e1/e0-1)*100;ins.push('Last '+k+' periods vs the '+k+' before: revenue '+(rg>=0?'up ':'down ')+Math.abs(rg).toFixed(1)+'%, expenses '+(eg>=0?'up ':'down ')+Math.abs(eg).toFixed(1)+'%.');if(eg>rg+3)rec.push('Expenses are growing faster than revenue. Introduce approval limits and a monthly cost review.')}}
+    if(PL.length>=6){const m=ex.reduce((a,b)=>a+b,0)/ex.length,sd=Math.sqrt(ex.reduce((a,b)=>a+(b-m)**2,0)/ex.length),o=L.filter((_,i)=>sd&&ex[i]>m+2*sd);if(o.length){ins.push('Unusual expense spike in '+o.join(', ')+' (over 2 standard deviations above average).');rec.push('Investigate expense spikes in '+o.slice(0,2).join(', ')+' for one-offs, errors or duplicate postings.')}}
+  }
+  ins.unshift('Net margin is '+mg.toFixed(1)+'% ('+(mg>=20?'healthy':mg>=10?'moderate':mg>=0?'thin':'loss-making')+'); expenses consume '+(TR?(TE/TR*100).toFixed(1):'n/a')+'% of revenue.');
+  if(mg<0)rec.push('Expenses exceed revenue. Start with the largest expense head'+(eh[0]?' ('+eh[0][0]+', '+fm(eh[0][1])+')':'')+' and set a recovery target.');
+  else if(mg<10)rec.push('Margin is thin. Review pricing, discounts and the top three expense heads.');
+  if(eh.length){const s=eh[0][1]/TE*100;ins.push('Largest expense head: '+eh[0][0]+' at '+fm(eh[0][1])+' ('+s.toFixed(1)+'% of expenses).'+(eh[1]?' Next: '+eh[1][0]+' ('+(eh[1][1]/TE*100).toFixed(1)+'%).':''));if(s>30&&eh.length>2)rec.push('Spend is concentrated in "'+eh[0][0]+'" ('+s.toFixed(0)+'%). Renegotiate terms or find alternatives.')}
+  if(rh.length>1)ins.push('Top revenue source: '+rh[0][0]+' contributes '+(rh[0][1]/TR*100).toFixed(1)+'% of revenue.'+(rh[0][1]/TR>.6?' Revenue is highly concentrated, which is a risk.':''));
+  const ch=[];
+  ch.push({type:'bar',title:'Revenue, expenses and net profit',labels:L,datasets:[{label:'Revenue',data:rv.map(r2)},{label:'Expenses',data:ex.map(r2)},{label:'Net profit',data:nt.map(r2),type:'line'}]});
+  if(PL.length>1){ch.push({type:'line',title:'Cumulative net profit',labels:L,datasets:[{label:'Cumulative net',data:cu}]});
+    ch.push({type:'line',title:'Net margin % by period',labels:L,datasets:[{label:'Margin %',data:mgp}]});
+    ch.push({type:'bar',title:'Revenue growth % vs previous period',labels:L.slice(1),datasets:[{label:'Growth %',data:gr.slice(1)}]})}
+  if(eh.length)ch.push({type:'doughnut',title:'Expense mix by head',labels:top(eh,8).map(x=>x[0]),datasets:[{label:'Expenses',data:top(eh,8).map(x=>r2(x[1]))}]});
+  if(eh.length>1)ch.push({type:'bar',title:'Top expense heads',labels:eh.slice(0,10).map(x=>x[0]),datasets:[{label:'Expenses',data:eh.slice(0,10).map(x=>r2(x[1]))}]});
+  if(rh.length>1)ch.push({type:'bar',title:'Revenue by source',labels:rh.slice(0,10).map(x=>x[0]),datasets:[{label:'Revenue',data:rh.slice(0,10).map(x=>r2(x[1]))}]});
+  const cc=ec.length>1?ec:rc;if(cc.length>1)ch.push({type:'bar',title:(ec.length>1?'Expenses':'Revenue')+' by department / segment',labels:cc.slice(0,10).map(x=>x[0]),datasets:[{label:ec.length>1?'Expenses':'Revenue',data:cc.slice(0,10).map(x=>r2(x[1]))}]});
+  if(bm){const e=Object.entries(bm).sort((a,b)=>b[1][1]-a[1][1]).slice(0,12),tb=e.reduce((a,x)=>a+x[1][0],0),ta=e.reduce((a,x)=>a+x[1][1],0);
+    ch.push({type:'bar',title:'Budget vs actual',labels:e.map(x=>x[0]),datasets:[{label:'Budget',data:e.map(x=>r2(x[1][0]))},{label:'Actual',data:e.map(x=>r2(x[1][1]))}]});
+    ch.push({type:'bar',title:'Variance (actual minus budget)',labels:e.map(x=>x[0]),datasets:[{label:'Variance',data:e.map(x=>r2(x[1][1]-x[1][0]))}]});
+    if(tb){kp.push({label:'Actual vs budget',value:((ta-tb)/tb*100).toFixed(1)+'%',note:fm(ta)+' vs '+fm(tb)});
+      const ov=e.filter(x=>x[1][0]&&x[1][1]>x[1][0]*1.1).sort((a,b)=>(b[1][1]-b[1][0])-(a[1][1]-a[1][0])).slice(0,3);
+      ins.push('Actual is '+Math.abs((ta-tb)/tb*100).toFixed(1)+'% '+(ta>=tb?'above':'below')+' budget overall.'+(ov.length?' Largest overruns above 10%: '+ov.map(x=>x[0]+' (+'+fm(x[1][1]-x[1][0])+')').join(', ')+'.':''));
+      if(ov.length)rec.push('Review budget overruns in '+ov.map(x=>x[0]).join(', ')+' and agree corrective actions.')}}
+  notes.forEach(n=>ins.push(n));
+  const fmtv=v=>v instanceof Date?v.toISOString().slice(0,10):v;
+  const sumRows=PL.map((_,i)=>[L[i],r2(rv[i]),r2(ex[i]),r2(nt[i]),mgp[i],i?gr[i]:'']);sumRows.push(['Total',r2(TR),r2(TE),r2(NP),r2(mg),'']);
+  return{title:d.name,fin:true,summary:'Financial MIS built from '+rows.length.toLocaleString()+' rows'+(hasP?', covering '+L[0]+' to '+L[li]+'.':'.'),kpis:kp,charts:ch.slice(0,12),insights:ins,recs:rec,
+    table:{columns:['Period','Revenue','Expenses','Net profit','Margin %','Revenue growth %'],rows:sumRows},
+    raw:{columns:cols,rows:rows.slice(0,500).map(r=>cols.map(c=>fmtv(r[c])))}};
+}
+
+const FIN_PROMPT=()=>`
+This is financial data. Build a Financial MIS dashboard: revenue, expenses, gross and net profit, margins, period trends, budget vs actual, cost breakdown, cash flow or working capital if present, and key ratios. Add the extra key "recommendations":[str] with 3-6 prioritized management actions. Flag anomalies and risks. Currency symbol: ${CUR}.`;
+const parseJ=t=>{t=t.replace(/```json|```/g,'').trim();try{return JSON.parse(t)}catch(e){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw new Error('AI returned an unreadable answer')}};
+async function gcall(parts,json,tools){
+  if(!KEY)throw new Error('AI is not configured');
+  let err;
+  for(const m of [MODEL,'gemini-flash-latest']){
+    for(let a=0;a<2;a++){
+      const ac=new AbortController(),to=setTimeout(()=>ac.abort(),90000);
+      try{
+        const r=await fetch('/api/gemini?model='+encodeURIComponent(m),{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}],...(tools?{tools}:{}),generationConfig:json&&!tools?{responseMimeType:'application/json',temperature:.2}:{temperature:.3}})});
+        const j=await r.json().catch(()=>({}));
+        if(r.ok){const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(t)return t;err=new Error('Empty AI response');continue}
+        err=new Error((r.status===400||r.status===403)&&/key/i.test(j.error?.message||'')?'API key was rejected':(j.error?.message||'HTTP '+r.status));
+        if(![429,500,502,503,504].includes(r.status)){err.fatal=true;throw err}
+        await new Promise(z=>setTimeout(z,1500*(a+1)));
+      }catch(e){err=e.name==='AbortError'?new Error('AI request timed out'):e;if(e.fatal)throw e}
+      finally{clearTimeout(to)}
+    }
+  }
+  throw err||new Error('AI request failed');
+}
+function sheetRows(ws){
+  const a=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true}).filter(r=>r.some(c=>c!==null&&c!==''));
+  if(!a.length)return[];
+  const w=Math.max(...a.slice(0,50).map(r=>r.length));let h=0;
+  for(let i=0;i<Math.min(15,a.length);i++){if(a[i].filter(c=>c!==null&&c!=='').length>=Math.max(2,w*.6)){h=i;break}}
+  const seen={},hd=a[h].map((c,i)=>{let n=(c==null||c==='')?'Column '+(i+1):(c instanceof Date?c.toISOString().slice(0,10):String(c).trim());if(seen[n])n+=' ('+(++seen[n])+')';else seen[n]=1;return n});
+  return a.slice(h+1).map(r=>Object.fromEntries(hd.map((n,i)=>[n,r[i]===undefined?null:r[i]]))).filter(r=>Object.values(r).some(v=>v!==null&&v!==''));
+}
+function cleanRows(rows){
+  if(!rows||!rows.length)return rows;
+  const re=/^\(?-?[₹$€£]?\s*-?[\d,]+(\.\d+)?\)?\s*(Cr|Dr|%)?$/i;
+  Object.keys(rows[0]).forEach(c=>{
+    const vs=rows.map(r=>r[c]).filter(v=>v!=null&&v!=='');if(!vs.length||!vs.some(v=>typeof v==='string'))return;
+    if(vs.filter(v=>typeof v==='number'||(typeof v==='string'&&/\d/.test(v)&&re.test(v.trim()))).length<vs.length*.85)return;
+    rows.forEach(r=>{const v=r[c];if(typeof v!=='string')return;const t=v.trim();
+      if(re.test(t)&&/\d/.test(t)){let n=parseFloat(t.replace(/[^\d.\-]/g,''));if(/^\(/.test(t)||/^-/.test(t.replace(/[₹$€£\s]/g,'')))n=-Math.abs(n);r[c]=isNaN(n)?v:n}else if(t===''||t==='-')r[c]=null});
+  });
+  return rows;
+}
+function pasteData(t){
+  const p=Papa.parse(t.trim(),{header:true,dynamicTyping:true,skipEmptyLines:true});
+  if(p.meta.fields&&p.meta.fields.length>=2&&p.data.length>=3&&p.errors.filter(e=>e.type==='FieldMismatch').length<p.data.length*.2)return{name:'Pasted table',rows:p.data};
+  return{name:'Pasted text',text:t};
+}
+
+/* ================= app shell: views, navigation, actions ================= */
+let lastData=null,lastSpec=null;
+function busy(on,m){$('#busy').classList.toggle('hide',!on);if(m)$('#bmsg').textContent=m}
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast'+(bad?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast hide',4500)}
+async function run(d,opt={}){
+  busy(true,'Analyzing...');setStatus('');await aiReady;
+  try{lastData=d;if(!d._clean){d._clean=1;cleanRows(d.rows);(d.sheets||[]).forEach(s=>cleanRows(s.rows))}await run0(d,opt)}
+  catch(e){console.error(e);setStatus('Analysis failed: '+e.message,1);showView('up',1)}
+  finally{busy(false)}
+}
+function showView(v,pop){
+  $('#up').classList.toggle('hide',v!=='up');$('#out').classList.toggle('hide',v!=='dash');
+  document.querySelectorAll('.hasd').forEach(b=>b.classList.toggle('hide',!(v==='up'&&lastSpec)));
+  if(v==='dash'&&!pop){try{if(!(history.state&&history.state.v==='dash'))history.pushState({v:'dash'},'')}catch(e){}}
+  window.scrollTo({top:0});
+}
+addEventListener('popstate',e=>showView(e.state&&e.state.v==='dash'&&lastSpec?'dash':'up',1));
+function goBack(){showView('up',1);try{if(history.state&&history.state.v==='dash')history.back()}catch(e){}}
+function clearAll(){
+  charts.forEach(c=>c.destroy());charts=[];lastData=null;lastSpec=null;current=null;tableData={columns:[],rows:[]};
+  ['#paste','#url','#q','#aq'].forEach(i=>$(i).value='');fi.value='';$('#aa').textContent='';$('#charts').innerHTML='';$('#kpis').innerHTML='';
+  goBack();setStatus('Data removed. Upload a new file to start fresh.');
+}
+function afterRender(s){
+  $('#title').innerHTML=esc(s.title||'Dashboard')+(s.fin?' <span class="badge">Financial MIS</span>':'');
+  $('#recs').innerHTML=(s.recs||[]).map(x=>'<li>'+esc(x)+'</li>').join('');$('#recw').classList.toggle('hide',!(s.recs&&s.recs.length));
+  $('#askc').classList.toggle('hide',!KEY);$('#tsel').classList.toggle('hide',!s.raw);$('#tsel').value='t';
+  const sh=$('#sheet'),d=lastData;
+  if(d&&d.sheets&&d.sheets.length>1){const u=d.sheets.find(x=>x.rows===d.rows);sh.innerHTML=d.sheets.map(x=>'<option'+(x===u?' selected':'')+'>'+esc(x.name)+'</option>').join('');sh.classList.remove('hide')}else sh.classList.add('hide');
+  document.querySelectorAll('#charts .chart').forEach((el,i)=>{
+    const c=charts[i];if(!c)return;const t=c.config.type,o=['bar','line'].includes(t)?['bar','line']:['pie','doughnut'].includes(t)?['pie','doughnut']:null;
+    const ok=o&&!c.data.datasets.some(x=>x.type),bar=document.createElement('div');bar.className='ctl noprint';
+    bar.innerHTML=(ok?'<select class="sm" aria-label="Chart type">'+o.map(x=>'<option'+(x===t?' selected':'')+'>'+x+'</option>').join('')+'</select>':'')+'<button class="alt sm">PNG</button>';
+    el.appendChild(bar);const se=bar.querySelector('select');if(se)se.onchange=()=>{c.config.type=se.value;c.update()};
+    bar.querySelector('button').onclick=()=>dl(el.querySelector('h3').textContent.replace(/[^\w\- ]+/g,'')+'.png',c.toBase64Image());
+  });
+}
+async function ask(){
+  const q=$('#aq').value.trim();if(!q||!KEY||!lastSpec)return;$('#aa').textContent='Thinking...';
+  try{
+    const ctx=JSON.stringify({summary:lastSpec.summary,kpis:lastSpec.kpis,insights:lastSpec.insights,columns:(lastData.rows&&lastData.rows[0])?Object.keys(lastData.rows[0]):tableData.columns,rows:(lastData.rows||tableData.rows||[]).slice(0,150)}).slice(0,60000);
+    $('#aa').textContent=await gcall([{text:'You are a senior financial and data analyst. Answer concisely, using only this dashboard data. If the data cannot answer, say so.\nDATA: '+ctx+'\nQUESTION: '+q}],false);
+  }catch(e){$('#aa').textContent='Could not get an answer: '+e.message}
+}
+$('#pill').textContent='Checking AI...';$('#reAI').classList.add('hide');
+const aiReady=(async()=>{try{const r=await fetch('/api/gemini',{cache:'no-store'});const j=await r.json();if(j&&j.ready===true)KEY='server'}catch(e){}
+  $('#pill').textContent=KEY?'AI ready':'AI off: built-in analysis only';$('#reAI').classList.toggle('hide',!KEY)})();
+$('#mode').onchange=()=>{if(lastSpec){lastData._ai=null;run(lastData)}};
+$('#cur').onchange=e=>{CUR=e.target.value;if(lastSpec)run(lastData,{reuse:true})};
+$('#back').onclick=goBack;$('#ret').onclick=()=>showView('dash');$('#clear').onclick=clearAll;$('#clr2').onclick=clearAll;
+$('#reAI').onclick=()=>{if(lastData){lastData._ai=null;run(lastData)}};
+$('#sheet').onchange=e=>{lastData.sheetPick=e.target.value;lastData._ai=null;run(lastData)};
+$('#tsel').onchange=e=>{tableData=(e.target.value==='raw'?lastSpec.raw:lastSpec.table)||{columns:[],rows:[]};drawTable($('#q').value)};
+$('#dlCsv').onclick=()=>tableData.columns.length&&dl('table.csv',URL.createObjectURL(new Blob([Papa.unparse({fields:tableData.columns,data:tableData.rows})],{type:'text/csv'})));
+$('#aqb').onclick=ask;$('#aq').onkeydown=e=>{if(e.key==='Enter')ask()};
+
+const SITE_PROMPT=u=>`
+The input is a website address: ${u}. Read it with your URL tools and analyze the site: what it is, who runs it, its purpose and scope, target audience, products, services or content sections, key facts and numbers, structure, platform or technology clues, trust and quality signals, and any financial or statistical data. Build the dashboard only from what you actually found. Where the site has little numeric data, make charts from qualitative analysis (for example content coverage by topic, scored 0 to 10) and label them clearly as AI estimates. Put the site's purpose and scope in "summary" and a list of sections or offerings in "table". If the page could not be read, say so in "summary" and do not invent facts.`;
+function analyzeSite(d){
+  const x=new URL(d.url),h=x.hostname.replace(/^www\./,''),segs=x.pathname.split('/').filter(Boolean);
+  return{title:h,summary:'The browser could not read this site directly, so only its address was analyzed.'+(KEY?' The AI reader could not open it either. Try again, or save the page as HTML.':' When the AI step is available, Gemini reads the site and describes its purpose and scope.'),
+    kpis:[{label:'Domain',value:h,note:h.split('.').length>2?'Has a subdomain':'Main domain'},{label:'Protocol',value:x.protocol.replace(':','').toUpperCase(),note:x.protocol==='https:'?'Encrypted connection':'Not encrypted'},{label:'Domain ending',value:'.'+h.split('.').pop(),note:''},{label:'Path depth',value:segs.length,note:x.search?'Has query parameters':'No query parameters'}],
+    charts:[],insights:['Many sites refuse requests from other web pages. This is a browser security rule, not a fault in your link.','With an AI key set, Gemini reads the page on Google\'s side and builds the full dashboard.'],
+    table:{columns:['Part','Value'],rows:[['Host',x.hostname],['Path',x.pathname],['Query',x.search||'none']]}};
+}
+</script>
+</body>
+</html>
